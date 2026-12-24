@@ -1,0 +1,125 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Barlow Condensed", sans-serif;
+  --font-sans: "Plus Jakarta Sans", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+}
+
+@layer base {
+  html, body, #root {
+    height: 100%;
+    height: 100dvh;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #080b0e;
+    color: #f2f5f7;
+    font-family: var(--font-sans);
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+  }
+
+  button, a, select, input {
+    outline-color: #10b981;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle custom scrollbar for career tables */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #0d1116;
+}
+::-webkit-scrollbar-thumb {
+  background: #25303b;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #364554;
+}
+
+@keyframes rotate-landscape {
+  0%, 15% {
+    transform: rotate(0deg);
+  }
+  50%, 80% {
+    transform: rotate(-90deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.animate-rotate-landscape {
+  animation: rotate-landscape 2.2s ease-in-out infinite;
+}
+
+/* Keep all title buttons and HUD touch controls cleanly visible on short phone landscape screens */
+@media (max-height: 520px) {
+  .title-screen {
+    padding: 0.45rem 0.75rem !important;
+    gap: 0.25rem;
+  }
+  .title-heading {
+    font-size: 2.15rem !important;
+    line-height: 0.9 !important;
+  }
+  .title-desc {
+    display: none;
+  }
+  .title-buttons {
+    margin-top: 0.4rem !important;
+    gap: 0.35rem !important;
+  }
+  .title-buttons button {
+    padding: 0.35rem 0.65rem !important;
+    font-size: 0.7rem !important;
+  }
+  .title-footer {
+    font-size: 0.6rem !important;
+  }
+  .hud-joy-box {
+    height: 8.5rem !important;
+    width: 10.5rem !important;
+    border-width: 2px !important;
+  }
+  .hud-joy-knob {
+    height: 2.75rem !important;
+    width: 2.75rem !important;
+  }
+  .hud-action-pad {
+    height: 9rem !important;
+    width: 11.75rem !important;
+  }
+  .hud-action-btn {
+    height: 4.15rem !important;
+    width: 4.15rem !important;
+    font-size: 0.68rem !important;
+  }
+  .hud-pause-card {
+    padding: 1rem 1.25rem !important;
+  }
+  .hud-pause-controls {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

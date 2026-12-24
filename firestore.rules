@@ -1,0 +1,260 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global Hardened Primitives ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCode(code) {
+      return code is string && code.size() >= 6 && code.size() <= 10 && code.matches('^[A-Z0-9]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['userId', 'displayName', 'provider', 'teamName', 'friendCode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'displayName', 'email', 'provider', 'teamName', 'friendCode', 'createdAt', 'updatedAt'])
+        && data.userId == uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40
+        && (!('email' in data) || (data.email is string && data.email.size() <= 120))
+        && data.provider in ['email', 'google']
+        && data.teamName is string && data.teamName.size() >= 1 && data.teamName.size() <= 30
+        && isValidCode(data.friendCode)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSave(data, uid) {
+      return data.keys().hasAll(['ownerId', 'coins', 'credits', 'gems', 'rivalsRating', 'teamName', 'formation', 'ownedCardIds', 'lineupCardIds', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'coins', 'credits', 'gems', 'rivalsRating',
+          'rivalsWins', 'rivalsDraws', 'rivalsLosses',
+          'vsAttackWins', 'managerModeWins',
+          'totalGoals', 'totalMatches', 'packsOpened', 'levelUps',
+          'teamName', 'formation', 'joinedLeagueId', 'leagueContribution',
+          'dailyKey', 'weeklyKey', 'monthlyKey',
+          'lastPromoRedeemDay', 'lastSurprisePopupWeek',
+          'ownedCardIds', 'lineupCardIds', 'redeemedPromoCodes',
+          'eventWins', 'eventClaimed',
+          'quests', 'cardLevels', 'cardRanks',
+          'customKit', 'autoStadium', 'stadiumCycleIndex', 'updatedAt'
+        ])
+        && data.ownerId == uid
+        && data.coins is int && data.coins >= 0 && data.coins <= 100000000
+        && data.credits is int && data.credits >= 0 && data.credits <= 10000000
+        && data.gems is int && data.gems >= 0 && data.gems <= 10000000
+        && data.rivalsRating is int && data.rivalsRating >= 0 && data.rivalsRating <= 10000
+        && (!('rivalsWins' in data) || (data.rivalsWins is int && data.rivalsWins >= 0))
+        && (!('rivalsDraws' in data) || (data.rivalsDraws is int && data.rivalsDraws >= 0))
+        && (!('rivalsLosses' in data) || (data.rivalsLosses is int && data.rivalsLosses >= 0))
+        && (!('vsAttackWins' in data) || (data.vsAttackWins is int && data.vsAttackWins >= 0))
+        && (!('managerModeWins' in data) || (data.managerModeWins is int && data.managerModeWins >= 0))
+        && (!('totalGoals' in data) || (data.totalGoals is int && data.totalGoals >= 0))
+        && (!('totalMatches' in data) || (data.totalMatches is int && data.totalMatches >= 0))
+        && (!('packsOpened' in data) || (data.packsOpened is int && data.packsOpened >= 0))
+        && (!('levelUps' in data) || (data.levelUps is int && data.levelUps >= 0))
+        && data.teamName is string && data.teamName.size() >= 1 && data.teamName.size() <= 30
+        && data.formation is string && data.formation.size() >= 1 && data.formation.size() <= 24
+        && (!('joinedLeagueId' in data) || data.joinedLeagueId == null || (data.joinedLeagueId is string && data.joinedLeagueId.size() <= 64))
+        && (!('leagueContribution' in data) || (data.leagueContribution is int && data.leagueContribution >= 0))
+        && (!('dailyKey' in data) || (data.dailyKey is string && data.dailyKey.size() <= 16))
+        && (!('weeklyKey' in data) || (data.weeklyKey is string && data.weeklyKey.size() <= 16))
+        && (!('monthlyKey' in data) || (data.monthlyKey is string && data.monthlyKey.size() <= 16))
+        && (!('lastPromoRedeemDay' in data) || data.lastPromoRedeemDay == null || (data.lastPromoRedeemDay is string && data.lastPromoRedeemDay.size() <= 16))
+        && (!('lastSurprisePopupWeek' in data) || data.lastSurprisePopupWeek == null || (data.lastSurprisePopupWeek is string && data.lastSurprisePopupWeek.size() <= 16))
+        && data.ownedCardIds is list && data.ownedCardIds.size() >= 1 && data.ownedCardIds.size() <= 250 && data.ownedCardIds[0] is string
+        && data.lineupCardIds is list && data.lineupCardIds.size() >= 1 && data.lineupCardIds.size() <= 11 && data.lineupCardIds[0] is string
+        && (!('redeemedPromoCodes' in data) || (data.redeemedPromoCodes is list && data.redeemedPromoCodes.size() <= 50 && (data.redeemedPromoCodes.size() == 0 || data.redeemedPromoCodes[0] is string)))
+        && (!('eventWins' in data) || (data.eventWins is list && data.eventWins.size() <= 25 && (data.eventWins.size() == 0 || data.eventWins[0] is string)))
+        && (!('eventClaimed' in data) || (data.eventClaimed is list && data.eventClaimed.size() <= 25 && (data.eventClaimed.size() == 0 || data.eventClaimed[0] is string)))
+        && (!('quests' in data) || (data.quests is list && data.quests.size() <= 40))
+        && (!('cardLevels' in data) || (data.cardLevels is map && data.cardLevels.size() <= 250))
+        && (!('cardRanks' in data) || (data.cardRanks is map && data.cardRanks.size() <= 250))
+        && (!('customKit' in data) || (data.customKit is map && data.customKit.size() <= 16))
+        && (!('autoStadium' in data) || data.autoStadium is bool)
+        && (!('stadiumCycleIndex' in data) || (data.stadiumCycleIndex is int && data.stadiumCycleIndex >= 0 && data.stadiumCycleIndex <= 10000))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFriendCodeDoc(data, code) {
+      return data.keys().hasAll(['userId', 'code', 'displayName', 'teamName', 'ovr', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'code', 'displayName', 'teamName', 'ovr', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && data.code == code && isValidCode(code)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40
+        && data.teamName is string && data.teamName.size() >= 1 && data.teamName.size() <= 30
+        && data.ovr is int && data.ovr >= 40 && data.ovr <= 125
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFriendEntry(data, uid, friendId) {
+      return data.keys().hasAll(['ownerId', 'friendId', 'displayName', 'teamName', 'ovr', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'friendId', 'displayName', 'teamName', 'ovr', 'createdAt'])
+        && data.ownerId == uid
+        && data.friendId == friendId && isValidId(friendId)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40
+        && data.teamName is string && data.teamName.size() >= 1 && data.teamName.size() <= 30
+        && data.ovr is int && data.ovr >= 40 && data.ovr <= 125
+        && data.createdAt is timestamp;
+    }
+
+    function isValidConversation(data) {
+      return data.keys().hasAll(['participantA', 'participantB', 'lastMessage', 'lastSenderId', 'updatedAt'])
+        && data.keys().hasOnly(['participantA', 'participantB', 'lastMessage', 'lastSenderId', 'updatedAt'])
+        && isValidId(data.participantA)
+        && isValidId(data.participantB)
+        && data.participantA != data.participantB
+        && data.lastMessage is string && data.lastMessage.size() <= 300
+        && data.lastSenderId == request.auth.uid
+        && (data.participantA == request.auth.uid || data.participantB == request.auth.uid)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['senderId', 'senderName', 'text', 'createdAt'])
+        && data.keys().hasOnly(['senderId', 'senderName', 'text', 'clubCode', 'createdAt'])
+        && data.senderId == request.auth.uid
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 40
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 400
+        && (!('clubCode' in data) || (data.clubCode is string && data.clubCode.size() <= 8))
+        && data.createdAt is timestamp;
+    }
+
+    // ---- 1. Private User Profile (PII isolated) ----
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'teamName', 'friendCode', 'updatedAt']);
+      allow delete: if false;
+
+      // ---- 2. Cloud Progress Save ----
+      match /save/{saveId} {
+        allow get: if isOwner(userId) && isValidId(saveId);
+        allow list: if false;
+        allow create: if isOwner(userId) && isValidId(saveId) && saveId == 'fc27'
+          && isValidSave(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId) && isValidId(saveId) && saveId == 'fc27'
+          && isValidSave(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time;
+        allow delete: if false;
+      }
+
+      // ---- 3. Friends List ----
+      match /friends/{friendId} {
+        allow get: if isOwner(userId) && isValidId(friendId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(friendId)
+          && friendId != userId
+          && isValidFriendEntry(incoming(), userId, friendId)
+          && incoming().createdAt == request.time;
+        allow update: if isOwner(userId) && isValidId(friendId)
+          && isValidFriendEntry(incoming(), userId, friendId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().friendId == existing().friendId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'teamName', 'ovr']);
+        allow delete: if isOwner(userId) && isValidId(friendId);
+      }
+    }
+
+    // ---- 4. Friend Code Directory (no list scraping) ----
+    match /friendCodes/{code} {
+      allow get: if isSignedIn() && isValidCode(code);
+      allow list: if false;
+      allow create: if isSignedIn() && isValidCode(code)
+        && isValidFriendCodeDoc(incoming(), code)
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidCode(code)
+        && existing().userId == request.auth.uid
+        && isValidFriendCodeDoc(incoming(), code)
+        && incoming().userId == existing().userId
+        && incoming().code == existing().code
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'teamName', 'ovr', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // ---- 5. 1-to-1 Friend Chat Conversations ----
+    match /conversations/{convId} {
+      allow get: if isSignedIn() && isValidId(convId)
+        && (existing().participantA == request.auth.uid || existing().participantB == request.auth.uid);
+      allow list: if isSignedIn()
+        && (resource.data.participantA == request.auth.uid || resource.data.participantB == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(convId)
+        && isValidConversation(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(convId)
+        && (existing().participantA == request.auth.uid || existing().participantB == request.auth.uid)
+        && isValidConversation(incoming())
+        && incoming().participantA == existing().participantA
+        && incoming().participantB == existing().participantB
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastSenderId', 'updatedAt']);
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(convId) && isValidId(messageId)
+          && (get(/databases/$(database)/documents/conversations/$(convId)).data.participantA == request.auth.uid
+              || get(/databases/$(database)/documents/conversations/$(convId)).data.participantB == request.auth.uid);
+        allow list: if isSignedIn() && isValidId(convId)
+          && (get(/databases/$(database)/documents/conversations/$(convId)).data.participantA == request.auth.uid
+              || get(/databases/$(database)/documents/conversations/$(convId)).data.participantB == request.auth.uid);
+        allow create: if isSignedIn() && isValidId(convId) && isValidId(messageId)
+          && isValidChatMessage(incoming())
+          && incoming().createdAt == request.time
+          && (get(/databases/$(database)/documents/conversations/$(convId)).data.participantA == request.auth.uid
+              || get(/databases/$(database)/documents/conversations/$(convId)).data.participantB == request.auth.uid);
+        allow update, delete: if false;
+      }
+    }
+
+    // ---- 6. Global In-Game Lobby Chat ----
+    match /globalChat/{messageId} {
+      allow get: if isSignedIn() && isValidId(messageId);
+      allow list: if isSignedIn() && resource.data.senderId is string;
+      allow create: if isSignedIn() && isValidId(messageId)
+        && isValidChatMessage(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Startup connection check document
+    match /test/connection {
+      allow get: if true;
+      allow write: if false;
+    }
+  }
+}

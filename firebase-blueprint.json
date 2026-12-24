@@ -1,0 +1,147 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile containing PII (email) restricted strictly to the owning user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 120 },
+        "provider": { "type": "string", "enum": ["email", "google"] },
+        "teamName": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "friendCode": { "type": "string", "minLength": 6, "maxLength": 10, "pattern": "^[A-Z0-9]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "provider", "teamName", "friendCode", "createdAt", "updatedAt"]
+    },
+    "FC27Save": {
+      "title": "FC27Save",
+      "description": "Cloud progress save document containing currencies, squad cards, ranks, objectives, and promo history.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "coins": { "type": "integer" },
+        "credits": { "type": "integer" },
+        "gems": { "type": "integer" },
+        "rivalsRating": { "type": "integer" },
+        "rivalsWins": { "type": "integer" },
+        "rivalsDraws": { "type": "integer" },
+        "rivalsLosses": { "type": "integer" },
+        "vsAttackWins": { "type": "integer" },
+        "managerModeWins": { "type": "integer" },
+        "totalGoals": { "type": "integer" },
+        "totalMatches": { "type": "integer" },
+        "packsOpened": { "type": "integer" },
+        "levelUps": { "type": "integer" },
+        "teamName": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "formation": { "type": "string", "maxLength": 24 },
+        "joinedLeagueId": { "type": "string", "maxLength": 64 },
+        "leagueContribution": { "type": "integer" },
+        "dailyKey": { "type": "string", "maxLength": 16 },
+        "weeklyKey": { "type": "string", "maxLength": 16 },
+        "monthlyKey": { "type": "string", "maxLength": 16 },
+        "lastPromoRedeemDay": { "type": "string", "maxLength": 16 },
+        "lastSurprisePopupWeek": { "type": "string", "maxLength": 16 },
+        "ownedCardIds": { "type": "array" },
+        "lineupCardIds": { "type": "array" },
+        "redeemedPromoCodes": { "type": "array" },
+        "eventWins": { "type": "array" },
+        "eventClaimed": { "type": "array" },
+        "quests": { "type": "array" },
+        "cardLevels": { "type": "object" },
+        "cardRanks": { "type": "object" },
+        "customKit": { "type": "object" },
+        "autoStadium": { "type": "boolean" },
+        "stadiumCycleIndex": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "coins", "credits", "gems", "rivalsRating", "teamName", "formation", "ownedCardIds", "lineupCardIds", "updatedAt"]
+    },
+    "FriendCode": {
+      "title": "FriendCode",
+      "description": "Public non-PII friend code lookup document mapping a 6-character code to a userId and display summary.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 6, "maxLength": 10, "pattern": "^[A-Z0-9]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "teamName": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "ovr": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "code", "displayName", "teamName", "ovr", "updatedAt"]
+    },
+    "FriendEntry": {
+      "title": "FriendEntry",
+      "description": "User-owned friend entry linking to another player.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "friendId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "teamName": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "ovr": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "friendId", "displayName", "teamName", "ovr", "createdAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Direct friend chat conversation metadata shared between exactly two participants.",
+      "type": "object",
+      "properties": {
+        "participantA": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participantB": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lastMessage": { "type": "string", "maxLength": 300 },
+        "lastSenderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participantA", "participantB", "lastMessage", "lastSenderId", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside a friend conversation or global lobby chat.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "clubCode": { "type": "string", "maxLength": 8 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderName", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile (email isolated to owner)."
+    },
+    "/users/{userId}/save/{saveId}": {
+      "schema": { "$ref": "#/entities/FC27Save" },
+      "description": "Cloud-saved game progression document for the user."
+    },
+    "/friendCodes/{code}": {
+      "schema": { "$ref": "#/entities/FriendCode" },
+      "description": "Public non-PII friend code directory for adding friends."
+    },
+    "/users/{userId}/friends/{friendId}": {
+      "schema": { "$ref": "#/entities/FriendEntry" },
+      "description": "Owner-managed friends list."
+    },
+    "/conversations/{convId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "1-to-1 friend chat thread restricted to participantA and participantB."
+    },
+    "/conversations/{convId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Immutable messages inside a 1-to-1 friend chat conversation."
+    },
+    "/globalChat/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Signed-in global lobby chat messages."
+    }
+  }
+}

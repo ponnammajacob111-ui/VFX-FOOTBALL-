@@ -1,0 +1,6 @@
+{
+  "name": "VFX FOOTBALL",
+  "description": "A realistic 3D football game with dynamic stadium lighting, VFX physics, and a deep Career Mode.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
