@@ -29,13 +29,19 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK licenses & platform
+      - name: Configure preinstalled Android SDK
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platform-tools" "platforms;android-37" "build-tools;37.0.0" || sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          SDK_BIN="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDK_BIN" ]; then
+            SDK_BIN="$(command -v sdkmanager)"
+          fi
+          yes | "$SDK_BIN" --licenses > /dev/null 2>&1 || true
+          "$SDK_BIN" "platform-tools" "platforms;android-37" "build-tools;37.0.0" || true
+          ls -la "$SDK_DIR/platforms" || true
+          ls -la "$SDK_DIR/build-tools" || true
 
       - name: Install dependencies
         run: |
@@ -53,11 +59,29 @@ jobs:
             npx cap add android
           fi
           npx cap sync android
+          echo "sdk.dir=${ANDROID_HOME}" > android/local.properties
 
-      - name: Configure landscape orientation & app launcher icon
+      - name: Configure SDK fallback, landscape orientation & launcher icons
         run: |
           node -e '
             const fs = require("fs");
+            const sdkDir = process.env.ANDROID_HOME || "/usr/local/lib/android/sdk";
+            const platformsDir = sdkDir + "/platforms";
+            if (!fs.existsSync(platformsDir + "/android-37") && fs.existsSync(platformsDir)) {
+              const versions = fs.readdirSync(platformsDir)
+                .map((d) => /^android-(\d+)$/.exec(d))
+                .filter(Boolean)
+                .map((m) => Number(m[1]))
+                .sort((a, b) => b - a);
+              if (versions.length > 0 && fs.existsSync("android/variables.gradle")) {
+                const maxSdk = versions[0];
+                let vars = fs.readFileSync("android/variables.gradle", "utf8");
+                vars = vars.replace(/compileSdkVersion\s*=\s*\d+/, "compileSdkVersion = " + maxSdk);
+                vars = vars.replace(/targetSdkVersion\s*=\s*\d+/, "targetSdkVersion = " + maxSdk);
+                fs.writeFileSync("android/variables.gradle", vars);
+                console.log("Aligned compileSdkVersion/targetSdkVersion to installed SDK " + maxSdk);
+              }
+            }
             const manifestPath = "android/app/src/main/AndroidManifest.xml";
             if (fs.existsSync(manifestPath)) {
               let xml = fs.readFileSync(manifestPath, "utf8");
@@ -70,15 +94,16 @@ jobs:
               fs.writeFileSync(manifestPath, xml);
             }
           '
-          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
-          if [ -f "public/pwa-512x512.png" ]; then
+          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick || true
+          IMG_BIN="$(command -v convert || command -v magick || true)"
+          if [ -n "$IMG_BIN" ] && [ -f "public/pwa-512x512.png" ]; then
             for dir_size in "mipmap-mdpi:48" "mipmap-hdpi:72" "mipmap-xhdpi:96" "mipmap-xxhdpi:144" "mipmap-xxxhdpi:192"; do
               dir="${dir_size%%:*}"
               sz="${dir_size##*:}"
               target="android/app/src/main/res/${dir}"
               mkdir -p "$target"
-              convert public/pwa-512x512.png -resize "${sz}x${sz}" "$target/ic_launcher.png"
-              convert public/pwa-512x512.png -resize "${sz}x${sz}" "$target/ic_launcher_round.png"
+              "$IMG_BIN" public/pwa-512x512.png -resize "${sz}x${sz}" "$target/ic_launcher.png"
+              "$IMG_BIN" public/pwa-512x512.png -resize "${sz}x${sz}" "$target/ic_launcher_round.png"
             done
             if [ -f "public/pwa-maskable-512x512.png" ]; then
               for dir_size in "mipmap-mdpi:108" "mipmap-hdpi:162" "mipmap-xhdpi:216" "mipmap-xxhdpi:324" "mipmap-xxxhdpi:432"; do
@@ -86,14 +111,14 @@ jobs:
                 sz="${dir_size##*:}"
                 target="android/app/src/main/res/${dir}"
                 mkdir -p "$target"
-                convert public/pwa-maskable-512x512.png -resize "${sz}x${sz}" "$target/ic_launcher_foreground.png"
+                "$IMG_BIN" public/pwa-maskable-512x512.png -resize "${sz}x${sz}" "$target/ic_launcher_foreground.png"
               done
             fi
           fi
 
       - name: Compile Android APK
         working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug --stacktrace
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
