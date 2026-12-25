@@ -66,6 +66,7 @@ jobs:
           node -e '
             const fs = require("fs");
             const sdkDir = process.env.ANDROID_HOME || "/usr/local/lib/android/sdk";
+            // If Android 37 is not installed on the runner, fall back to the highest installed SDK
             const platformsDir = sdkDir + "/platforms";
             if (!fs.existsSync(platformsDir + "/android-37") && fs.existsSync(platformsDir)) {
               const versions = fs.readdirSync(platformsDir)
