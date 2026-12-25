@@ -18,10 +18,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 24
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '22'
 
       - name: Setup Java 21 (for Android Gradle)
         uses: actions/setup-java@v4
@@ -29,7 +29,7 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Configure preinstalled Android SDK
+      - name: Configure preinstalled Android SDK 36
         run: |
           SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
@@ -39,14 +39,12 @@ jobs:
             SDK_BIN="$(command -v sdkmanager)"
           fi
           yes | "$SDK_BIN" --licenses > /dev/null 2>&1 || true
-          "$SDK_BIN" "platform-tools" "platforms;android-37" "build-tools;37.0.0" || true
-          ls -la "$SDK_DIR/platforms" || true
-          ls -la "$SDK_DIR/build-tools" || true
+          "$SDK_BIN" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Install dependencies
+      - name: Install dependencies (Capacitor 8 for Android SDK 36)
         run: |
           npm install --legacy-peer-deps
-          npm install @capacitor/android@^9.2.1 --legacy-peer-deps
+          npm install @capacitor/core@8.7.2 @capacitor/cli@8.7.2 @capacitor/android@8.7.2 --legacy-peer-deps
 
       - name: Build bundled web game (dist/)
         env:
@@ -55,45 +53,24 @@ jobs:
 
       - name: Generate native Android project via Capacitor
         run: |
-          if [ ! -d "android" ]; then
-            npx cap add android
-          fi
+          rm -rf android
+          npx cap add android
           npx cap sync android
           echo "sdk.dir=${ANDROID_HOME}" > android/local.properties
 
-      - name: Configure SDK fallback, landscape orientation & launcher icons
+      - name: Configure landscape orientation & launcher icons
         run: |
           node -e '
             const fs = require("fs");
-            const sdkDir = process.env.ANDROID_HOME || "/usr/local/lib/android/sdk";
-            // If Android 37 is not installed on the runner, fall back to the highest installed SDK
-            const platformsDir = sdkDir + "/platforms";
-            if (!fs.existsSync(platformsDir + "/android-37") && fs.existsSync(platformsDir)) {
-              const versions = fs.readdirSync(platformsDir)
-                .map((d) => /^android-(\d+)$/.exec(d))
-                .filter(Boolean)
-                .map((m) => Number(m[1]))
-                .sort((a, b) => b - a);
-              if (versions.length > 0 && fs.existsSync("android/variables.gradle")) {
-                const maxSdk = versions[0];
-                let vars = fs.readFileSync("android/variables.gradle", "utf8");
-                vars = vars.replace(/compileSdkVersion\s*=\s*\d+/, "compileSdkVersion = " + maxSdk);
-                vars = vars.replace(/targetSdkVersion\s*=\s*\d+/, "targetSdkVersion = " + maxSdk);
-                fs.writeFileSync("android/variables.gradle", vars);
-                console.log("Aligned compileSdkVersion/targetSdkVersion to installed SDK " + maxSdk);
-              }
-            }
             const manifestPath = "android/app/src/main/AndroidManifest.xml";
-            if (fs.existsSync(manifestPath)) {
-              let xml = fs.readFileSync(manifestPath, "utf8");
-              if (!xml.includes("android:screenOrientation")) {
-                xml = xml.replace(
-                  /(<activity[^>]*android:name="\.MainActivity")/,
-                  "$1\n            android:screenOrientation=\"sensorLandscape\""
-                );
-              }
-              fs.writeFileSync(manifestPath, xml);
+            let xml = fs.readFileSync(manifestPath, "utf8");
+            if (!xml.includes("android:screenOrientation")) {
+              xml = xml.replace(
+                /(<activity[^>]*android:name="\.MainActivity")/,
+                "$1\n            android:screenOrientation=\"sensorLandscape\""
+              );
             }
+            fs.writeFileSync(manifestPath, xml);
           '
           sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick || true
           IMG_BIN="$(command -v convert || command -v magick || true)"
@@ -103,8 +80,8 @@ jobs:
               sz="${dir_size##*:}"
               target="android/app/src/main/res/${dir}"
               mkdir -p "$target"
-              "$IMG_BIN" public/pwa-512x512.png -resize "${sz}x${sz}" "$target/ic_launcher.png"
-              "$IMG_BIN" public/pwa-512x512.png -resize "${sz}x${sz}" "$target/ic_launcher_round.png"
+              "$IMG_BIN" public/pwa-512x512.png -resize "${sz}x${sz}" "PNG32:$target/ic_launcher.png"
+              "$IMG_BIN" public/pwa-512x512.png -resize "${sz}x${sz}" "PNG32:$target/ic_launcher_round.png"
             done
             if [ -f "public/pwa-maskable-512x512.png" ]; then
               for dir_size in "mipmap-mdpi:108" "mipmap-hdpi:162" "mipmap-xhdpi:216" "mipmap-xxhdpi:324" "mipmap-xxxhdpi:432"; do
@@ -112,14 +89,16 @@ jobs:
                 sz="${dir_size##*:}"
                 target="android/app/src/main/res/${dir}"
                 mkdir -p "$target"
-                "$IMG_BIN" public/pwa-maskable-512x512.png -resize "${sz}x${sz}" "$target/ic_launcher_foreground.png"
+                "$IMG_BIN" public/pwa-maskable-512x512.png -resize "${sz}x${sz}" "PNG32:$target/ic_launcher_foreground.png"
               done
             fi
           fi
 
       - name: Compile Android APK
         working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --console=plain
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
